@@ -81,7 +81,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation} butt
 'use strict';
 const $=id=>document.getElementById(id);
 const digitValues=[2,3,4,5,6,7,8,9];
-const demoKey='24/(3,4)';
+const demoKey='6/+(3,3)';
 const previousOpening=[];
 let stages;
 function stagePool(level){
@@ -90,12 +90,13 @@ function stagePool(level){
   for(const d of digitValues) for(const q of digitValues) if(d<=q) rows.push({d,q,key:d+'-'+q});
   return rows;
  }
- for(const d of digitValues) for(const a of digitValues) for(const b of digitValues){
+ // q — частка всього виразу (правильна відповідь), p — значення в дужках.
+ for(const q of digitValues) for(const a of digitValues) for(const b of digitValues){
   if(a<=b && a+b<=9){
-   const key=d+'/+('+a+','+b+')';
-   if(key!==demoKey)rows.push({d,a,b,q:a+b,op:'+',key});
+   const key=q+'/+('+a+','+b+')';
+   if(key!==demoKey)rows.push({q,p:a+b,a,b,op:'+',key});
   }
-  if(a-b>=2)rows.push({d,a,b,q:a-b,op:'−',key:d+'/-('+a+','+b+')'});
+  if(a-b>=2)rows.push({q,p:a-b,a,b,op:'−',key:q+'/-('+a+','+b+')'});
  }
  return rows;
 }
@@ -107,8 +108,11 @@ function randomStages(level){
   const choices=pool.filter(row=>(op===null||row.op===op)&&!quotients.has(row.q)&&(i!==0||row.key!==previousOpening[level-1]));
   const row=choices[Math.floor(Math.random()*choices.length)];
   if(i===0)previousOpening[level-1]=row.key;
-  const {d,a,b,q}=row, right=q, dividend=d*q;
+  // Рівень 1: d — дільник, q — частка. Рівень 2: q — частка всього ділення, p — значення в дужках.
+  const d=row.d, p=row.p, right=row.q, dividend=(level===1)?d*right:p*right;
   quotients.add(right);
+  const {a,b}=row;
+  const q=right;
   const near=new Set();
   for(const v of [q-1,q+1,q-2,q+2,digitValues[Math.floor(Math.random()*digitValues.length)]]){
    if(v>=2&&v<=9&&v!==right)near.add(v);
@@ -121,8 +125,14 @@ function randomStages(level){
   if(level===1){label=dividend+' ÷ '+d;}
   else{
    const swap=op==='+'&&Math.random()<.5;
-   const inner='('+(swap?b:a)+' '+op+' '+(swap?a:b)+')';
-   label=dividend+' ÷ '+inner;
+   const x=swap?b:a, y=swap?a:b;
+   label=dividend+' ÷ ('+x+' '+op+' '+y+')';
+   // Правильна відповідь — частка всього ділення (q), а НЕ значення в дужках (p).
+   // Якщо варіантів біля частки не вистачає, додаємо типові помилки: значення в дужках або дільник.
+   if(near.size<2)for(const v of [p,q]){
+    if(near.size>=2)break;
+    if(v>=2&&v<=9&&v!==right&&!near.has(v))near.add(v);
+   }
   }
   selected.push([label,[right,...shuffle([...near]).slice(0,2)],right]);
  });
