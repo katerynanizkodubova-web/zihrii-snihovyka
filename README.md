@@ -1,1 +1,0 @@
-# zihrii-snihovyka
