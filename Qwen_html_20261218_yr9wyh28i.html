@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Злови завдання</title>
+    <style>
+        :root {
+            --snowman-height: 40%;
+            --fall-duration: 9s;
+            --bg-sky: linear-gradient(to bottom, #a1c4fd, #c2e9fb);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-sky);
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        /* Фон */
+        #background-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        /* Декоративний сніг */
+        .deco-snow {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.6;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Ігрова сцена */
+        #game-scene {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+        }
+
+        /* Сніговик */
+        #hero {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            height: var(--snowman-height);
+            aspect-ratio: auto;
+            z-index: 20;
+            cursor: grab;
+            will-change: left;
+        }
+        
+        #hero img {
+            height: 100%;
+            width: auto;
+            display: block;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.2));
+        }
+
+        /* Клас для ігрової сніжинки */
+        .snowflake-item {
+            position: absolute;
+            top: -100px;
+            width: 60px;
+            height: 60px;
+            z-index: 15;
+            will-change: top;
+        }
+
+        /* Стиль картинки всередині сніжинки */
+        .snowflake-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        @keyframes fall {
+            from { top: -100px; }
+            to { top: 110%; }
+        }
+
+        /* Модальне вікно */
+        #modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        #modal-overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            text-align: center;
+            max-width: 90%;
+            width: 320px;
+            border: 4px solid #3498db;
+        }
+
+        .card h2 {
+            margin: 0 0 20px 0;
+            color: #2c3e50;
+            font-size: 2rem;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        input[type="number"] {
+            width: 100px;
+            padding: 10px;
+            font-size: 1.5rem;
+            text-align: center;
+            border: 2px solid #bdc3c7;
+            border-radius: 10px;
+            outline: none;
+        }
+
+        input[type="number"]:focus {
+            border-color: #3498db;
+        }
+
+        button.check-btn {
+            background: #2ecc71;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1.2rem;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button.check-btn:hover {
+            background: #27ae60;
+        }
+
+        button.check-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+
+        .feedback {
+            margin-top: 15px;
+            font-weight: bold;
+            min-height: 1.5em;
+        }
+        .feedback.error { color: #e74c3c; }
+        .feedback.success { color: #27ae60; }
+
+        /* Екран фінішу */
+        #end-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        #end-screen.active {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        #end-screen h1 {
+            font-size: 3rem;
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+
+        .restart-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+        }
+
+        .restart-btn:hover {
+            background: #2980b9;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="background-layer"></div>
+
+    <div id="game-scene">
+        <div id="hero">
+            <!-- Сюди JS вставить картинку або SVG -->
+        </div>
+        <div id="snowflakes-container"></div>
+    </div>
+
+    <div id="modal-overlay">
+        <div class="card">
+            <h2 id="question-text">2 × 3 = ?</h2>
+            <div class="input-group">
+                <input type="number" id="answer-input" placeholder="Впиши відповідь" autocomplete="off">
+            </div>
+            <button class="check-btn" id="check-btn">Перевірити</button>
+            <div class="feedback" id="feedback-msg"></div>
+        </div>
+    </div>
+
+    <div id="end-screen">
+        <h1>Молодець!</h1>
+        <p style="font-size: 1.5rem; margin-bottom: 30px;">Ти розв'язав усі завдання.</p>
+        <button class="restart-btn" onclick="restartGame()">Почати спочатку</button>
+    </div>
+
+<script>
+    // --- КОНФІГУРАЦІЯ ---
+    const CONFIG = {
+        totalQuestions: 5,
+        fallDuration: 9000,
+        lanes: 3,
+        assets: {
+            bg: './winter-bg.jpg',
+            hero: './snowman-05.png',
+            snowflake: './snowflake.png'
+        }
+    };
+
+    // SVG для сніжинки (Base64)
+    const SNOWFLAKE_SVG_DATA = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBkPSJNNTAgMCBMNTAgMTAwIE0wIDUwIEwxMDAgNTAgTTE1IDE1IEw4NSA4NSBNMTUgODUgTDg1IDE1IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMTAiIGZpbGw9IiNmZmYiLz48L3N2Zz4=";
+
+    // SVG для сніговика (якщо немає картинки)
+    const SNOWMAN_SVG_HTML = `
+        <svg viewBox="0 0 200 300" style="width:100%; height:100%; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.2));">
+            <circle cx="100" cy="220" r="70" fill="white" />
+            <circle cx="100" cy="130" r="50" fill="white" />
+            <circle cx="100" cy="60" r="35" fill="white" />
+            <rect x="70" y="10" width="60" height="10" fill="#333" />
+            <rect x="80" y="-20" width="40" height="30" fill="#333" />
+            <circle cx="90" cy="55" r="3" fill="black" />
+            <circle cx="110" cy="55" r="3" fill="black" />
+            <polygon points="100,60 100,70 130,65" fill="orange" />
+            <path d="M70,110 Q100,130 130,110 L130,120 Q100,140 70,120 Z" fill="#e74c3c" />
+            <rect x="110" y="110" width="15" height="40" fill="#e74c3c" />
+        </svg>`;
+
+    // --- СТАН ГРИ ---
+    let state = {
+        score: 0,
+        questions: [],
+        currentQuestionIndex: 0,
+        isPaused: false,
+        activeSnowflakes: [],
+        heroX: 0,
+        gameActive: false,
+        snowflakeSrc: null // Тут зберігаємо робоче джерело для сніжинки
+    };
+
+    // --- DOM ЕЛЕМЕНТИ ---
+    const els = {
+        hero: document.getElementById('hero'),
+        scene: document.getElementById('game-scene'),
+        container: document.getElementById('snowflakes-container'),
+        modal: document.getElementById('modal-overlay'),
+        questionText: document.getElementById('question-text'),
+        input: document.getElementById('answer-input'),
+        checkBtn: document.getElementById('check-btn'),
+        feedback: document.getElementById('feedback-msg'),
+        endScreen: document.getElementById('end-screen'),
+        bgLayer: document.getElementById('background-layer')
+    };
+
+    // --- ІНІЦІАЛІЗАЦІЯ РЕСУРСІВ ---
+    function initAssets() {
+        // 1. Фон
+        const bgImg = new Image();
+        bgImg.onload = () => els.bgLayer.style.backgroundImage = `url('${CONFIG.assets.bg}')`;
+        bgImg.onerror = () => els.bgLayer.style.background = 'linear-gradient(to bottom, #a1c4fd, #c2e9fb)';
+        bgImg.src = CONFIG.assets.bg;
+
+        // 2. Сніговик
+        const heroImg = new Image();
+        heroImg.onload = () => {
+            els.hero.innerHTML = '';
+            const img = document.createElement('img');
+            img.src = CONFIG.assets.hero;
+            img.style.height = '100%';
+            img.style.width = 'auto';
+            els.hero.appendChild(img);
+        };
+        heroImg.onerror = () => {
+            els.hero.innerHTML = SNOWMAN_SVG_HTML;
+        };
+        heroImg.src = CONFIG.assets.hero;
+
+        // 3. Сніжинка (Визначаємо джерело заздалегідь)
+        const sfTest = new Image();
+        sfTest.onload = () => {
+            state.snowflakeSrc = CONFIG.assets.snowflake;
+        };
+        sfTest.onerror = () => {
+            state.snowflakeSrc = SNOWFLAKE_SVG_DATA;
+        };
+        sfTest.src = CONFIG.assets.snowflake;
+    }
+
+    // --- ЛОГІКА ГРИ ---
+    function generateQuestions() {
+        const used = new Set();
+        const qs = [];
+        while (qs.length < CONFIG.totalQuestions) {
+            const a = Math.floor(Math.random() * 8) + 2;
+            const b = Math.floor(Math.random() * 8) + 2;
+            const key = `${Math.min(a,b)}_${Math.max(a,b)}`;
+            if (!used.has(key)) {
+                used.add(key);
+                qs.push({ a, b, ans: a * b });
+            }
+        }
+        return qs;
+    }
+
+    function startGame() {
+        state.score = 0;
+        state.currentQuestionIndex = 0;
+        state.questions = generateQuestions();
+        state.isPaused = false;
+        state.gameActive = true;
+        state.activeSnowflakes = [];
+        
+        els.container.innerHTML = '';
+        els.endScreen.classList.remove('active');
+        els.modal.classList.remove('active');
+        
+        updateHeroPosition(50); 
+        startDecoSnow();
+        spawnInitialSnowflakes();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function restartGame() {
+        startGame();
+    }
+
+    function spawnInitialSnowflakes() {
+        for (let i = 0; i < CONFIG.lanes; i++) {
+            spawnSnowflake(i);
+        }
+    }
+
+    // --- ВИПРАВЛЕНЕ СТВОРЕННЯ СНІЖИНКИ ---
+    function spawnSnowflake(laneIndex) {
+        if (!state.gameActive || state.isPaused) return;
+
+        // 1. Створюємо контейнер
+        const el = document.createElement('div');
+        el.className = 'snowflake-item';
+        
+        // 2. Створюємо елемент IMG програмно
+        const img = document.createElement('img');
+        img.className = 'snowflake-img';
+        
+        // 3. Встановлюємо src (або PNG, або SVG Data URI)
+        // Якщо змінна ще не визначилася (рідкісний кейс), беремо SVG
+        img.src = state.snowflakeSrc || SNOWFLAKE_SVG_DATA;
+        
+        // Обробка помилок "на льоту", якщо раптом src виявився битим
+        img.onerror = function() {
+            this.src = SNOWFLAKE_SVG_DATA;
+        };
+
+        // 4. Додаємо картинку в контейнер
+        el.appendChild(img);
+
+        // Позиціонування
+        const laneWidthPercent = 100 / CONFIG.lanes;
+        const leftPos = (laneIndex * laneWidthPercent) + (laneWidthPercent / 2);
+        el.style.left = `calc(${leftPos}% - 30px)`;
+        
+        els.container.appendChild(el);
+
+        // Анімація
+        const animation = el.animate([
+            { top: '-100px' },
+            { top: '110%' }
+        ], {
+            duration: CONFIG.fallDuration,
+            iterations: Infinity,
+            easing: 'linear'
+        });
+
+        state.activeSnowflakes.push({
+            element: el,
+            laneIndex: laneIndex,
+            animation: animation,
+            active: true
+        });
+    }
+
+    // --- РУХ ГЕРОЯ ---
+    function handleInput(clientX) {
+        if (!state.gameActive || state.isPaused) return;
+        const rect = els.scene.getBoundingClientRect();
+        let x = clientX - rect.left;
+        const heroWidth = els.hero.offsetWidth;
+        const minX = heroWidth / 2;
+        const maxX = rect.width - (heroWidth / 2);
+        if (x < minX) x = minX;
+        if (x > maxX) x = maxX;
+        updateHeroPosition((x / rect.width) * 100);
+    }
+
+    function updateHeroPosition(percent) {
+        state.heroX = percent;
+        els.hero.style.left = `${percent}%`;
+    }
+
+    document.addEventListener('mousemove', e => handleInput(e.clientX));
+    document.addEventListener('touchmove', e => {
+        e.preventDefault();
+        handleInput(e.touches[0].clientX);
+    }, { passive: false });
+
+    // --- КОЛІЗІЇ ---
+    function checkCollisions() {
+        if (state.isPaused || !state.gameActive) return;
+        const heroRect = els.hero.getBoundingClientRect();
+        const hitZone = {
+            top: heroRect.top,
+            bottom: heroRect.top + (heroRect.height * 0.45),
+            left: heroRect.left + (heroRect.width * 0.2),
+            right: heroRect.right - (heroRect.width * 0.2)
+        };
+
+        state.activeSnowflakes.forEach(sf => {
+            if (!sf.active) return;
+            const sfRect = sf.element.getBoundingClientRect();
+            if (
+                sfRect.bottom >= hitZone.top + 10 &&
+                sfRect.top <= hitZone.bottom &&
+                sfRect.right >= hitZone.left &&
+                sfRect.left <= hitZone.right
+            ) {
+                catchSnowflake(sf);
+            }
+        });
+    }
+
+    function catchSnowflake(sf) {
+        state.isPaused = true;
+        sf.active = false;
+        sf.animation.pause();
+        sf.element.style.opacity = '0';
+        openCard();
+    }
+
+    function gameLoop() {
+        if (state.gameActive) {
+            checkCollisions();
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+    // --- КАРТКА ---
+    function openCard() {
+        const q = state.questions[state.currentQuestionIndex];
+        els.questionText.textContent = `${q.a} × ${q.b} = ?`;
+        els.input.value = '';
+        els.feedback.textContent = '';
+        els.feedback.className = 'feedback';
+        els.checkBtn.disabled = false;
+        els.modal.classList.add('active');
+        setTimeout(() => els.input.focus(), 100);
+    }
+
+    function checkAnswer() {
+        const val = els.input.value.trim();
+        if (val === '') return;
+        const userNum = parseFloat(val);
+        const correctNum = state.questions[state.currentQuestionIndex].ans;
+
+        if (userNum === correctNum) {
+            els.feedback.textContent = 'Правильно!';
+            els.feedback.className = 'feedback success';
+            els.checkBtn.disabled = true;
+            state.score++;
+            state.currentQuestionIndex++;
+            setTimeout(closeCardAndResume, 800);
+        } else {
+            els.feedback.textContent = 'Спробуй ще';
+            els.feedback.className = 'feedback error';
+            els.input.value = '';
+            els.input.focus();
+        }
+    }
+
+    function closeCardAndResume() {
+        els.modal.classList.remove('active');
+        if (state.currentQuestionIndex >= CONFIG.totalQuestions) {
+            finishGame();
+        } else {
+            state.isPaused = false;
+            const freedSf = state.activeSnowflakes.find(sf => !sf.active);
+            if (freedSf) {
+                freedSf.element.style.opacity = '1';
+                freedSf.element.style.top = '-100px';
+                freedSf.active = true;
+                freedSf.animation.cancel();
+                freedSf.animation.play();
+            }
+        }
+    }
+
+    function finishGame() {
+        state.gameActive = false;
+        state.activeSnowflakes.forEach(sf => sf.animation.cancel());
+        els.container.innerHTML = '';
+        els.endScreen.classList.add('active');
+    }
+
+    // --- ДЕКОРАТИВНИЙ СНІГ ---
+    function startDecoSnow() {
+        document.querySelectorAll('.deco-snow').forEach(e => e.remove());
+        const count = 30;
+        for(let i=0; i<count; i++) {
+            createDecoFlake();
+        }
+        setInterval(() => {
+            if(!state.gameActive) return;
+            const flakes = document.querySelectorAll('.deco-snow');
+            flakes.forEach(f => {
+                if(parseFloat(f.style.top) > 100) resetDecoFlake(f);
+            });
+        }, 5000);
+    }
+
+    function createDecoFlake() {
+        const flake = document.createElement('div');
+        flake.className = 'deco-snow';
+        const size = Math.random() * 5 + 2;
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.left = `${Math.random() * 100}%`;
+        flake.style.top = `${Math.random() * 100}%`;
+        const duration = Math.random() * 10 + 10;
+        flake.style.transition = `top ${duration}s linear, opacity ${duration}s ease-in-out`;
+        document.body.appendChild(flake);
+        setTimeout(() => {
+            flake.style.top = '110%';
+            flake.style.opacity = '0';
+        }, 100);
+    }
+
+    function resetDecoFlake(f) {
+        f.style.transition = 'none';
+        f.style.top = '-10px';
+        f.style.opacity = '0.6';
+        f.style.left = `${Math.random() * 100}%`;
+        setTimeout(() => {
+            const duration = Math.random() * 10 + 10;
+            f.style.transition = `top ${duration}s linear, opacity ${duration}s ease-in-out`;
+            f.style.top = '110%';
+            f.style.opacity = '0';
+        }, 50);
+    }
+
+    // --- ПОДІЇ ---
+    els.checkBtn.addEventListener('click', checkAnswer);
+    els.input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') checkAnswer();
+    });
+
+    window.onload = () => {
+        initAssets();
+        startGame();
+    };
+
+</script>
+</body>
+</html>
