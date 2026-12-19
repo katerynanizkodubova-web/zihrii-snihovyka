@@ -80,49 +80,59 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation} butt
 (() => {
 'use strict';
 const $=id=>document.getElementById(id);
-const factorValues=[2,3,4,5,6,7,8,9];
-const demoKey='2*+(3,4)';
+const digitValues=[2,3,4,5,6,7,8,9];
+const demoKey='6/+(3,3)';
 const previousOpening=[];
 let stages;
 function stagePool(level){
  const rows=[];
  if(level===1){
-  for(const m of factorValues) for(const q of factorValues) if(m<=q) rows.push({m,q,key:m+'*'+q});
+  for(const d of digitValues) for(const q of digitValues) if(d<=q) rows.push({d,q,key:d+'-'+q});
   return rows;
  }
- for(const m of factorValues) for(const a of factorValues) for(const b of factorValues){
+ // q — частка всього виразу (правильна відповідь), p — значення в дужках.
+ for(const q of digitValues) for(const a of digitValues) for(const b of digitValues){
   if(a<=b && a+b<=9){
-   const key=m+'*+('+a+','+b+')';
-   if(key!==demoKey)rows.push({m,a,b,q:a+b,op:'+',key});
+   const key=q+'/+('+a+','+b+')';
+   if(key!==demoKey)rows.push({q,p:a+b,a,b,op:'+',key});
   }
-  if(a-b>=2)rows.push({m,a,b,q:a-b,op:'−',key:m+'*-('+a+','+b+')'});
+  if(a-b>=2)rows.push({q,p:a-b,a,b,op:'−',key:q+'/-('+a+','+b+')'});
  }
  return rows;
 }
 const exercisePools=[stagePool(1),stagePool(2)];
 function randomStages(level){
- const pool=exercisePools[level-1], selected=[], products=new Set();
+ const pool=exercisePools[level-1], selected=[], quotients=new Set();
  const types=level===1?[null,null,null,null,null]:shuffle(['+','+','+','−','−']);
  types.forEach((op,i)=>{
-  const choices=pool.filter(row=>(op===null||row.op===op)&&!products.has(row.m*row.q)&&(i!==0||row.key!==previousOpening[level-1]));
+  const choices=pool.filter(row=>(op===null||row.op===op)&&!quotients.has(row.q)&&(i!==0||row.key!==previousOpening[level-1]));
   const row=choices[Math.floor(Math.random()*choices.length)];
   if(i===0)previousOpening[level-1]=row.key;
-  const {m,a,b,q}=row, right=m*q;
-  products.add(right);
+  // Рівень 1: d — дільник, q — частка. Рівень 2: q — частка всього ділення, p — значення в дужках.
+  const d=row.d, p=row.p, right=row.q, dividend=(level===1)?d*right:p*right;
+  quotients.add(right);
+  const {a,b}=row;
+  const q=right;
   const near=new Set();
-  for(const v of [m*(q-1),m*(q+1),(m-1)*q,(m+1)*q]){
-   if(v>=4&&v<=81&&v!==right)near.add(v);
+  for(const v of [q-1,q+1,q-2,q+2,digitValues[Math.floor(Math.random()*digitValues.length)]]){
+   if(v>=2&&v<=9&&v!==right)near.add(v);
   }
-  for(const d of [-2,2,-3,3]){
+  for(const v of digitValues){
    if(near.size>=2)break;
-   if(right+d>=4&&right+d<=81)near.add(right+d);
+   if(v>=2&&v<=9&&v!==right)near.add(v);
   }
   let label;
-  if(level===1){label=Math.random()<.5?m+' × '+q:q+' × '+m;}
+  if(level===1){label=dividend+' ÷ '+d;}
   else{
    const swap=op==='+'&&Math.random()<.5;
-   const inner='('+(swap?b:a)+' '+op+' '+(swap?a:b)+')';
-   label=Math.random()<.5?m+' × '+inner:inner+' × '+m;
+   const x=swap?b:a, y=swap?a:b;
+   label=dividend+' ÷ ('+x+' '+op+' '+y+')';
+   // Правильна відповідь — частка всього ділення (q), а НЕ значення в дужках (p).
+   // Якщо варіантів біля частки не вистачає, додаємо типові помилки: значення в дужках або дільник.
+   if(near.size<2)for(const v of [p,q]){
+    if(near.size>=2)break;
+    if(v>=2&&v<=9&&v!==right&&!near.has(v))near.add(v);
+   }
   }
   selected.push([label,[right,...shuffle([...near]).slice(0,2)],right]);
  });
@@ -223,14 +233,14 @@ function present(){
 }
 function dialog(title,desc,action,next,withExample=false,repeat=false){
  phase='dialog';setPause(false,true);expose(false);el.dialog.hidden=false;el.pTitle.textContent=title;el.pText.textContent=desc;
- el.example.hidden=!withExample;el.example.textContent=withExample?'2 × (3 + 4) = 2 × 7 = 14':'';
+ el.example.hidden=!withExample;el.example.textContent=withExample?'36 ÷ (3 + 3) = 36 ÷ 6 = 6':'';
  el.proceed.textContent=action;el.proceed.onclick=next;el.again.hidden=!repeat;
  el.live.textContent=title+'. '+desc;el.feedback.textContent='';
  el.proceed.focus({preventScroll:true});
 }
 function levelTwoIntro(){
  level=2;n=0;count=0;score();$('levelNumber').textContent='Рівень 2';$('levelName').textContent='Зимове чаювання';
- dialog('Зимове чаювання','Спочатку порахуй у дужках, а потім виконай множення.','Почати рівень 2',present,true,true);
+ dialog('Зимове чаювання','Спочатку порахуй у дужках, а потім виконай ділення.','Почати рівень 2',present,true,true);
 }
 function end(){
  if(level===1){dialog('Сніговик зігрівся!','Усі п’ять речей на місці. Час запросити гостя на чай.','Рівень 2: Зимове чаювання',levelTwoIntro,false,true);}
